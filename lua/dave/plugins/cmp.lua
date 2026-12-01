@@ -36,13 +36,12 @@ return {
                 }),
             }),
             -- sources for completion
-            sources = {
+            sources = cmp.config.sources({
                 { name = 'nvim_lsp' }, -- lsp
                 { name = 'luasnip' }, -- snippets
-            },
-            {
-                { name = 'buffer' }, -- text within current buffer
-            },
+            }, {
+                { name = 'buffer' }, -- text within current buffer, when lsp/snippets have nothing
+            }),
         })
     end,
 }
