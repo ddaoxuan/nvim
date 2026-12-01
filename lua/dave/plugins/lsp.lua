@@ -60,6 +60,19 @@ return {
                 },
             },
         })
+
+        -- Formatters conform.lua runs. Mason installs any that are missing,
+        -- so format-on-save works on a fresh machine.
+        local formatters = { 'prettier', 'stylua', 'taplo', 'htmlbeautifier' }
+        local registry = require('mason-registry')
+        registry.refresh(function()
+            for _, name in ipairs(formatters) do
+                local ok, pkg = pcall(registry.get_package, name)
+                if ok and not pkg:is_installed() then
+                    pkg:install()
+                end
+            end
+        end)
         mason_lspconfig.setup({
             ensure_installed = vim.tbl_keys(servers),
             automatic_installation = true,
