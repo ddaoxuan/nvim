@@ -40,6 +40,12 @@ return {
                     'vue',
                 },
             },
+            -- real TS language server: gd/gr/gI/K/references on JS/TS symbols
+            -- (biome/eslint are diagnostics+format only, they don't provide navigation)
+            vtsls = {},
+            -- eslint as a proper LSP: attaches only in projects with an eslint config,
+            -- fires LspAttach so all the jump keymaps below light up + gives code actions
+            eslint = {},
         }
 
         local mason = require('mason')
@@ -79,6 +85,14 @@ return {
             group = lsp_group,
             callback = function(ev)
                 local opts = { buffer = ev.buf }
+
+                -- let biome / conform+prettier own formatting; vtsls & eslint
+                -- should not compete as LSP format providers on the same buffer
+                local client = vim.lsp.get_client_by_id(ev.data.client_id)
+                if client and (client.name == 'vtsls' or client.name == 'eslint') then
+                    client.server_capabilities.documentFormattingProvider = false
+                    client.server_capabilities.documentRangeFormattingProvider = false
+                end
                 vim.keymap.set('n', '<leader>rn', function()
                     vim.lsp.buf.rename()
                 end, opts)

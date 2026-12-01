@@ -7,17 +7,13 @@ return {
         local lint = require('lint')
 
         lint.linters_by_ft = {
-
-            javascript = { 'biomejs' },
-            typescript = { 'biomejs' },
-            javascriptreact = { 'biomejs' },
-            typescriptreact = { 'biomejs' },
-
+            -- JS/TS diagnostics now come from the `eslint` LSP (see lsp.lua),
+            -- which attaches only in projects with an eslint config. Kept here
+            -- commented so it's easy to fall back to the CLI linter if needed.
             -- javascript = { 'eslint_d' },
             -- typescript = { 'eslint_d' },
             -- javascriptreact = { 'eslint_d' },
             -- typescriptreact = { 'eslint_d' },
-            -- svelte = { 'eslint_d' },
         }
 
         autocmd('BufWritePre', {
