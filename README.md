@@ -39,7 +39,6 @@ Useful commands:
 │       ├── colorscheme.lua
 │       ├── comment.lua
 │       ├── conform.lua
-│       ├── copilot.lua
 │       ├── fugitive.lua
 │       ├── gitsigns.lua
 │       ├── grug-far.lua
@@ -270,11 +269,6 @@ If CodeLLDB is missing, Rust DAP setup is skipped with a warning when the first 
   - needs ImageMagick (`brew install imagemagick`) for all images, and `mmdc` (`npm i -g @mermaid-js/mermaid-cli`) for mermaid
   - LaTeX math needs `tectonic` or `pdflatex`, which aren't set up
 
-### Copilot
-- `github/copilot.vim` (plugin spec sets `version = '1.59.0'`)
-- sign in once with `:Copilot setup`. Credentials live in `~/.config/github-copilot/auth.db`.
-- once you're signed in, its language server appears in `:checkhealth vim.lsp` as a client named `node`. While you're signed out, 1.59.0 doesn't attach it to buffers.
-
 ## Keymaps
 
 `<leader>` is `<Space>`.
@@ -417,4 +411,4 @@ Gitsigns symbols:
 
 - `lazy-lock.json` is committed, so a fresh clone installs the plugin revisions `tests/run.sh` last passed with. After `:Lazy update`, run the tests and commit the lock file. `:Lazy restore` goes back to the committed revisions.
 - Mason installs the language servers and the `prettier`, `stylua`, `taplo`, `htmlbeautifier` and `oxfmt` formatters. `htmlbeautifier` is a Ruby gem, so it needs `ruby` and `gem`.
-- This setup also expects external tools that Mason doesn't install: `git`, `rg`, `fd`, `make` (for `telescope-fzf-native`), `node`/`npm` (for Mason's JS packages and Copilot), `tree-sitter` (to build parsers), `terraform` (for `terraform_fmt`) and `packer` (for `packer_fmt`).
+- This setup also expects external tools that Mason doesn't install: `git`, `rg`, `fd`, `make` (for `telescope-fzf-native`), `node`/`npm` (for Mason's JS packages), `tree-sitter` (to build parsers), `terraform` (for `terraform_fmt`) and `packer` (for `packer_fmt`).
