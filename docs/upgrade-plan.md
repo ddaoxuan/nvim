@@ -12,7 +12,7 @@ Status: done (2026-11-30)
 
 - Upgrade Neovim with Homebrew (0.12.4 → 0.12.6).
 - `:Lazy update` the unpinned plugins. Leave pinned plugins (`nvim-lspconfig` 1.8.0, `mason-lspconfig` 1.32.0, `rustaceanvim` ^5, `copilot.vim` 1.54.0, `grug-far` 1.6.3, `cmp-nvim-lsp` commit) for step 2 or later.
-- `lazy-lock.json` is gitignored. Back it up before updating; to roll back, copy the backup over it and run `:Lazy restore`.
+- `lazy-lock.json` was gitignored at the time (it's committed since step 4). Back it up before updating; to roll back, copy the backup over it and run `:Lazy restore`.
 
 ### 2. Migrate to nvim-lspconfig v2 and mason-lspconfig v2
 
@@ -42,7 +42,7 @@ Facts checked on 2026-11-30:
 
 ### 4. Optional follow-ups
 
-Status: not started
+Status: done (2026-11-30)
 
 - `brew install tree-sitter-cli`, so the treesitter `FileType` autocmd can install new parsers.
 - Bump `copilot.vim` (1.54.0 → latest) and `rustaceanvim` (^5 → latest; only matters once a Rust toolchain is installed).
@@ -86,3 +86,16 @@ Add a dated note per session: what changed, test results, anything left open.
 - **Left open:**
   - Mason's oxlint (1.95.0) and oxfmt (0.80.0) trail npm (1.96.0, 0.81.0). Projects use their own versions, so this only affects the fallback.
   - Type-aware linting (`tsgolint`) wasn't tested.
+
+### 2026-11-30: step 4
+
+- `brew install tree-sitter-cli` (0.27.2). Checked: opening a `.go` file with no Go parser downloaded, compiled and installed it, and highlighting started with no errors.
+- `copilot.vim` stays at 1.54.0 for now. It was pinned on purpose in `0a24e09 chore: pin copilot version`, with no reason given, so ask before bumping it (latest is v1.59.0).
+- `rustaceanvim` ^5 (v5.26.0) vs latest v9.2.2. The breaking changes are: v6 drops Neovim 0.10, `tools.edition` and `rust-analyzer.json`, and stops auto-registering client capabilities; v7 drops ra-multiplex; v8 drops `.vscode/settings.json` support; v9 drops Neovim 0.11. `config.get_codelldb_adapter` still exists. Untestable here: no `cargo`/`rustc`.
+- Possible existing issue: `rust/main.lua` sets `vim.g.rustaceanvim` in `config` of a plugin lazy-loaded on `ft=rust`, which is probably too late for rustaceanvim to read it. It's harmless today, because codelldb isn't installed and that code returns early.
+- `lazy-lock.json` is still gitignored, waiting on a decision.
+- Decisions (2026-11-30): bump copilot.vim, bump rustaceanvim now, commit `lazy-lock.json`.
+- copilot.vim 1.54.0 → 1.59.0. Copilot wasn't signed in on this machine before or after: 1.54.0 and 1.59.0, run side by side from a throwaway copy, both report "You are not signed into GitHub". 1.59.0 doesn't attach its `node` client to buffers while you're signed out (1.54.0 did). Sign in with `:Copilot setup`.
+- rustaceanvim ^5 → ^9 (v9.2.2). `vim.g.rustaceanvim` moved from `config` to `init`, as a function, so it's set before the plugin loads and the codelldb check runs on the first Rust buffer. rustaceanvim v9 merges `vim.lsp.config['*']`, so rust-analyzer keeps the cmp capabilities. Checked without a Rust toolchain: on a standalone `.rs` file the config function runs (the codelldb warning appears), `:RustLsp` exists, rust-analyzer attaches in standalone mode and reports no Cargo workspace, and there are no Lua errors. Not checked: anything that needs `cargo` (a real workspace, DAP).
+- `lazy-lock.json` removed from `.gitignore` and committed, at the revisions this step's 19/19 PASS run used.
+- Results: 19/19 PASS.

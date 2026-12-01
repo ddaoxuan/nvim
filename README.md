@@ -27,7 +27,7 @@ Useful commands:
 ```text
 ~/.config/nvim/
 ├── init.lua
-├── lazy-lock.json          (gitignored, local only)
+├── lazy-lock.json          (plugin revisions, committed)
 ├── lua/dave/
 │   ├── core/
 │   │   ├── init.lua
@@ -248,7 +248,7 @@ Textobject keymaps:
 - `folke/zen-mode.nvim`
 
 ### Rust
-- `mrcjkb/rustaceanvim` (`version = '^5'`, lazy on `ft=rust`)
+- `mrcjkb/rustaceanvim` (`version = '^9'`, lazy on `ft=rust`). `vim.g.rustaceanvim` is set in `init`, as a function, so it exists before the plugin loads and is evaluated on the first Rust buffer. rust-analyzer gets the cmp capabilities from `vim.lsp.config('*')`.
 - `rust-lang/rust.vim` (`rustfmt_autosave = true`)
 - `saecki/crates.nvim` (enabled on `ft=toml`, integrates with cmp)
 
@@ -256,7 +256,7 @@ Textobject keymaps:
 - `stdpath('data') .. '/mason/packages/codelldb/extension/adapter/codelldb'`
 - `stdpath('data') .. '/mason/packages/codelldb/extension/lldb/lib/liblldb.dylib'`
 
-If CodeLLDB is missing, Rust DAP setup is skipped with a warning.
+If CodeLLDB is missing, Rust DAP setup is skipped with a warning when the first Rust buffer opens.
 
 `rust-analyzer` needs a Rust toolchain (`cargo`, `rustc`) on `PATH`, for example from `rustup`.
 
@@ -271,8 +271,9 @@ If CodeLLDB is missing, Rust DAP setup is skipped with a warning.
   - LaTeX math needs `tectonic` or `pdflatex`, which aren't set up
 
 ### Copilot
-- `github/copilot.vim` (plugin spec sets `version = '1.54.0'`)
-- its language server appears in `:checkhealth vim.lsp` as a client named `node`
+- `github/copilot.vim` (plugin spec sets `version = '1.59.0'`)
+- sign in once with `:Copilot setup`. Credentials live in `~/.config/github-copilot/auth.db`.
+- once you're signed in, its language server appears in `:checkhealth vim.lsp` as a client named `node`. While you're signed out, 1.59.0 doesn't attach it to buffers.
 
 ## Keymaps
 
@@ -414,6 +415,6 @@ Gitsigns symbols:
 
 ## Notes
 
-- `lazy-lock.json` records plugin revisions on this machine, but it's gitignored, so a fresh clone installs the latest versions allowed by each spec.
+- `lazy-lock.json` is committed, so a fresh clone installs the plugin revisions `tests/run.sh` last passed with. After `:Lazy update`, run the tests and commit the lock file. `:Lazy restore` goes back to the committed revisions.
 - Mason installs the language servers and the `prettier`, `stylua`, `taplo`, `htmlbeautifier` and `oxfmt` formatters. `htmlbeautifier` is a Ruby gem, so it needs `ruby` and `gem`.
 - This setup also expects external tools that Mason doesn't install: `git`, `rg`, `fd`, `make` (for `telescope-fzf-native`), `node`/`npm` (for Mason's JS packages and Copilot), `tree-sitter` (to build parsers), `terraform` (for `terraform_fmt`) and `packer` (for `packer_fmt`).
