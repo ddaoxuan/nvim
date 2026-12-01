@@ -15,7 +15,7 @@ Useful commands:
 - `:Lazy sync` / `:Lazy update`
 - `:Mason`
 - `:checkhealth`, or `:checkhealth vim.lsp` for language servers
-- `tests/run.sh`: headless smoke tests for language servers and formatting (see `docs/upgrade-plan.md`)
+- `tests/run.sh`: headless smoke tests for language servers and formatting. Run it after `:Lazy update` or any LSP/formatter change; it prints PASS/FAIL per case.
 
 `lazy.nvim` settings:
 - auto-check updates enabled (`checker.enabled = true`)
