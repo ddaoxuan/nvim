@@ -56,6 +56,10 @@ return {
             -- eslint as a proper LSP: attaches only in projects with an eslint config,
             -- fires LspAttach so all the jump keymaps below light up + gives code actions
             eslint = {},
+            -- oxlint --lsp: attaches only in projects with an oxlint config (or oxlint in
+            -- package.json), prefers node_modules/.bin/oxlint, adds :LspOxlintFixAll.
+            -- oxfmt isn't listed on purpose: it formats through conform, not its LSP.
+            oxlint = {},
         }
 
         require('mason').setup({
@@ -70,7 +74,7 @@ return {
 
         -- Formatters conform.lua runs. Mason installs any that are missing,
         -- so format-on-save works on a fresh machine.
-        local formatters = { 'prettier', 'stylua', 'taplo', 'htmlbeautifier' }
+        local formatters = { 'prettier', 'stylua', 'taplo', 'htmlbeautifier', 'oxfmt' }
         local registry = require('mason-registry')
         registry.refresh(function()
             for _, name in ipairs(formatters) do
@@ -90,6 +94,21 @@ return {
                 vim.lsp.config(name, config)
             end
         end
+
+        -- lspconfig's oxlint root_dir calls on_dir(nil) when it finds no oxlint
+        -- config, and Neovim then starts it rootless in every JS/TS buffer. Keep
+        -- its marker detection (config files, package.json, vite+), but only
+        -- start the server when a root was found.
+        local upstream_oxlint_root = vim.lsp.config.oxlint.root_dir
+        vim.lsp.config('oxlint', {
+            root_dir = function(bufnr, on_dir)
+                upstream_oxlint_root(bufnr, function(root)
+                    if root then
+                        on_dir(root)
+                    end
+                end)
+            end,
+        })
 
         -- Installs the servers and calls vim.lsp.enable() on them. The enable
         -- list is explicit: by default mason-lspconfig enables every installed

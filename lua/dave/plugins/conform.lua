@@ -22,6 +22,23 @@ return {
             )[1] ~= nil
         end
 
+        -- oxfmt runs only in projects that opt in: an oxfmt config file
+        -- anywhere above, or `oxfmt` in the nearest package.json (it also works
+        -- with no config). It wins over biome and prettier there. Projects with
+        -- only a prettier config keep prettier, so their settings are respected.
+        local function is_oxfmt_project(ctx)
+            local opts = { upward = true, path = ctx.dirname }
+            if vim.fs.find({ '.oxfmtrc.json', '.oxfmtrc.jsonc', 'oxfmt.config.ts' }, opts)[1] then
+                return true
+            end
+            local pkg = vim.fs.find('package.json', opts)[1]
+            if not pkg then
+                return false
+            end
+            local ok, lines = pcall(vim.fn.readfile, pkg)
+            return ok and table.concat(lines, '\n'):find('"oxfmt"', 1, true) ~= nil
+        end
+
         local formatters_by_ft = {
                 -- javascript = { 'biome-check' },
                 -- typescript = { 'biome-check' },
@@ -39,28 +56,36 @@ return {
                 tf = { 'terraform_fmt' },
                 ['terraform-vars'] = { 'terraform_fmt' },
 
-                -- biome-formattable types: try prettier, else biome. Their
-                -- conditions are mutually exclusive (prettier: not a biome
-                -- project, biome: is a biome project) so exactly one runs.
-                javascript = { 'prettier', 'biome', stop_after_first = true },
-                typescript = { 'prettier', 'biome', stop_after_first = true },
-                javascriptreact = { 'prettier', 'biome', stop_after_first = true },
-                typescriptreact = { 'prettier', 'biome', stop_after_first = true },
-                json = { 'prettier', 'biome', stop_after_first = true },
-                graphql = { 'prettier', 'biome', stop_after_first = true },
-                css = { 'prettier', 'biome', stop_after_first = true },
-                -- biome doesn't format these -- prettier only
+                -- oxfmt in oxfmt projects, else prettier, else biome. stop_after_first
+                -- runs the first one whose condition passes: oxfmt only in oxfmt
+                -- projects, prettier only outside biome projects, biome only in them.
+                javascript = { 'oxfmt', 'prettier', 'biome', stop_after_first = true },
+                typescript = { 'oxfmt', 'prettier', 'biome', stop_after_first = true },
+                javascriptreact = { 'oxfmt', 'prettier', 'biome', stop_after_first = true },
+                typescriptreact = { 'oxfmt', 'prettier', 'biome', stop_after_first = true },
+                json = { 'oxfmt', 'prettier', 'biome', stop_after_first = true },
+                graphql = { 'oxfmt', 'prettier', 'biome', stop_after_first = true },
+                css = { 'oxfmt', 'prettier', 'biome', stop_after_first = true },
+                -- biome doesn't format these
+                scss = { 'oxfmt', 'prettier', stop_after_first = true },
+                markdown = { 'oxfmt', 'prettier', stop_after_first = true },
+                -- oxfmt 0.80 passes svelte through unformatted -- prettier only
                 svelte = { 'prettier' },
-                scss = { 'prettier' },
-                markdown = { 'prettier' },
                 --               yaml = { 'yamlfix' },
-                toml = { 'taplo' },
-                html = { 'htmlbeautifier' },
+                toml = { 'oxfmt', 'taplo', stop_after_first = true },
+                html = { 'oxfmt', 'htmlbeautifier', stop_after_first = true },
                 lua = { 'stylua' },
         }
 
         conform.setup({
             formatters = {
+                -- CLI formatter (not the oxfmt LSP), like biome below, so a broken
+                -- config surfaces as an error. conform prefers node_modules/.bin/oxfmt.
+                oxfmt = {
+                    condition = function(_, ctx)
+                        return is_oxfmt_project(ctx)
+                    end,
+                },
                 prettier = {
                     condition = function(_, ctx)
                         return not is_biome_project(ctx)

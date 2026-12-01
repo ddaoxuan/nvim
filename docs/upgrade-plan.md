@@ -2,7 +2,7 @@
 
 This plan runs across several sessions. Do one step at a time, then stop for review. Update the step's status and notes here before stopping.
 
-Run `tests/run.sh` before and after every step. It must end with every case `PASS` (14 cases today). Each LSP case lists servers that must attach and servers that must not. If a step changes what a case should expect, update the case in `tests/run.sh` in the same step and say why in the notes.
+Run `tests/run.sh` before and after every step. It must end with every case `PASS` (19 cases today). Each LSP case lists servers that must attach and servers that must not. If a step changes what a case should expect, update the case in `tests/run.sh` in the same step and say why in the notes.
 
 ## Steps
 
@@ -26,7 +26,7 @@ Status: done (2026-11-30)
 
 ### 3. Add Oxc tooling (oxlint, oxfmt)
 
-Status: not started. Depends on step 2.
+Status: done (2026-11-30)
 
 Decisions made:
 - **oxlint** runs as a language server through nvim-lspconfig v2's `oxlint` config (`oxlint --lsp`, project-local binary first). It attaches only in projects with an `.oxlintrc.json`, next to eslint/biome.
@@ -73,3 +73,16 @@ Add a dated note per session: what changed, test results, anything left open.
 - `tests/`: the harness now waits for the expected servers instead of the first client (Copilot's `node` client attaches first). Cases gained a "must not attach" column (lua: `stylua`; ts: `tailwindcss,biome,eslint`; biome/eslint: `tailwindcss`).
 - Results: 14/14 PASS, attach times 61–342 ms. Also checked by hand: `<C-n>` jumps and opens the float, `<leader>rs` restarts the client, `:checkhealth vim.deprecated` reports nothing.
 - Left open: `:checkhealth vim.lsp` warns about unknown filetypes in lspconfig's default lists (for example `c.doxygen`, `ejs`). They're harmless and come from upstream.
+
+### 2026-11-30: step 3
+
+- **oxlint:** added to `servers` in `lsp.lua`, through lspconfig v2's `oxlint` config. The default `root_dir` calls `on_dir(nil)` when it finds no oxlint marker, and Neovim then starts oxlint rootless in every JS/TS buffer. The "must not attach" check caught that. `lsp.lua` now wraps the upstream `root_dir` and only starts the server when a root is found, keeping upstream's markers (`.oxlintrc.json(c)`, `oxlint.config.ts`, `oxlint`/`vite-plus` in `package.json`, Vite+ `vite.config.ts`).
+- **oxfmt:** runs through conform with an `is_oxfmt_project` condition: an oxfmt config file above the file, or `"oxfmt"` in the nearest `package.json`. The `package.json` check is an addition to the plan, because oxfmt works without a config. Vite+ `vite.config.ts` doesn't count, since every Vite project has one. oxfmt comes first with `stop_after_first` for JS/TS, JSON, GraphQL, CSS, SCSS, Markdown, TOML and HTML.
+- **Svelte stays on prettier:** oxfmt 0.80 returned Svelte input unchanged. YAML and other new filetypes weren't mapped, so non-oxfmt projects don't get "No formatters available" warnings.
+- **Mason:** `oxlint` installs through mason-lspconfig, and `oxfmt` through the formatter list. oxfmt's language server stays disabled, thanks to the explicit enable list from step 2.
+- **Headless installs:** mason-lspconfig skips `ensure_installed` in headless Neovim, and only enables servers Mason has installed. Added `tests/mason_install.lua`, which `run.sh` runs first. It waits on `is_installing()` as well, because `is_installed()` turned true mid-install and exiting aborted the install.
+- **Tests:** an `oxc` fixture with local `oxlint`/`oxfmt` and `no-console` + `no-var` rules, a new "command that must change the buffer" column, and four oxfmt format cases (config file, `package.json` only; both use Mason's oxfmt). `oxlint` was added to the "must not attach" lists for the ts, biome and eslint projects.
+- **Results:** 19/19 PASS. Checked by hand: the oxc project runs `node_modules/.bin/oxlint --lsp`, and `:LspOxlintFixAll` turns `var` into `const`.
+- **Left open:**
+  - Mason's oxlint (1.95.0) and oxfmt (0.80.0) trail npm (1.96.0, 0.81.0). Projects use their own versions, so this only affects the fallback.
+  - Type-aware linting (`tsgolint`) wasn't tested.

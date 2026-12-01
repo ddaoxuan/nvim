@@ -119,10 +119,17 @@ Configured servers:
 - `biome` (diagnostics in biome projects)
 - `vtsls` (TypeScript/JavaScript navigation: definition, references, hover)
 - `eslint` (diagnostics and code actions, attaches only in projects with an eslint config)
+- `oxlint` (`oxlint --lsp`: diagnostics and code actions, plus `:LspOxlintFixAll`, which applies every safe fix in the buffer)
+  - attaches only in projects with `.oxlintrc.json`, `.oxlintrc.jsonc`, `oxlint.config.ts`, `oxlint`/`vite-plus` in `package.json`, or a Vite+ `vite.config.ts` with a `lint` field
+  - lspconfig's default would also start it rootless everywhere; `lsp.lua` wraps its `root_dir` to stop that
+  - uses the project's `node_modules/.bin/oxlint` when present, otherwise Mason's
+  - type-aware linting turns on when `tsgolint` is installed and `.oxlintrc.json` mentions `typescript`
 
-`vtsls` and `eslint` have their formatting capability turned off on attach, so conform owns formatting.
+`vtsls` and `eslint` have their formatting capability turned off on attach, so conform owns formatting. `oxfmt` isn't enabled as a language server on purpose: it formats through conform.
 
-Mason also installs the formatters conform uses, if they're missing: `prettier`, `stylua`, `taplo`, `htmlbeautifier`.
+Mason also installs the formatters conform uses, if they're missing: `prettier`, `stylua`, `taplo`, `htmlbeautifier`, `oxfmt`.
+
+mason-lspconfig only enables servers Mason has installed, and it skips `ensure_installed` in headless Neovim. A new server is installed on the next normal start, and `tests/run.sh` installs everything first.
 
 Mason UI icons:
 - installed: `✓`
@@ -155,15 +162,20 @@ Installed completion dependencies also include:
 
 Format on save is enabled.
 
+Formatters are picked per project. An **oxfmt project** has `.oxfmtrc.json`, `.oxfmtrc.jsonc` or `oxfmt.config.ts` anywhere above the file, or `oxfmt` in the nearest `package.json`. A **biome project** has `biome.json`/`biome.jsonc` above the file. oxfmt wins when a project is both.
+
 | Filetype(s) | Formatter |
 |---|---|
-| `javascript`, `typescript`, `javascriptreact`, `typescriptreact`, `json`, `graphql`, `css` | `biome` in projects with a `biome.json`/`biome.jsonc`, otherwise `prettier` |
-| `svelte`, `scss`, `markdown` | `prettier` (skipped in biome projects) |
+| `javascript`, `typescript`, `javascriptreact`, `typescriptreact`, `json`, `graphql`, `css` | `oxfmt` in oxfmt projects, `biome` in biome projects, otherwise `prettier` |
+| `scss`, `markdown` | `oxfmt` in oxfmt projects, otherwise `prettier` (skipped in biome projects) |
+| `svelte` | `prettier` (oxfmt 0.80 passes Svelte through unformatted) |
 | `hcl` | `packer_fmt` |
 | `terraform`, `tf`, `terraform-vars` | `terraform_fmt` |
-| `toml` | `taplo` |
-| `html` | `htmlbeautifier` |
+| `toml` | `oxfmt` in oxfmt projects, otherwise `taplo` |
+| `html` | `oxfmt` in oxfmt projects, otherwise `htmlbeautifier` |
 | `lua` | `stylua` |
+
+`oxfmt` runs as a CLI formatter, like biome, so a broken config shows up as an error. It uses the project's `node_modules/.bin/oxfmt` when present, otherwise Mason's. Projects with only a prettier config keep prettier, so their settings are respected. YAML and other filetypes without a formatter outside oxfmt projects aren't mapped, so saving them never warns "No formatters available".
 
 Manual format keymap: `<leader>lf`.
 
@@ -403,5 +415,5 @@ Gitsigns symbols:
 ## Notes
 
 - `lazy-lock.json` records plugin revisions on this machine, but it's gitignored, so a fresh clone installs the latest versions allowed by each spec.
-- Mason installs the language servers and the `prettier`, `stylua`, `taplo` and `htmlbeautifier` formatters. `htmlbeautifier` is a Ruby gem, so it needs `ruby` and `gem`.
+- Mason installs the language servers and the `prettier`, `stylua`, `taplo`, `htmlbeautifier` and `oxfmt` formatters. `htmlbeautifier` is a Ruby gem, so it needs `ruby` and `gem`.
 - This setup also expects external tools that Mason doesn't install: `git`, `rg`, `fd`, `make` (for `telescope-fzf-native`), `node`/`npm` (for Mason's JS packages and Copilot), `tree-sitter` (to build parsers), `terraform` (for `terraform_fmt`) and `packer` (for `packer_fmt`).
