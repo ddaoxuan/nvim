@@ -80,8 +80,24 @@ for id, r in pairs(res) do
 end
 p('hover=' .. tostring(hov))
 
--- give push-diagnostics servers (eslint, biome) time to publish
+-- give push-diagnostics servers (eslint, biome, oxlint) time to publish
 vim.wait(5000, function()
     return #vim.diagnostic.get(buf) > 0
 end, 250)
+
+-- optional: run an Ex command (e.g. a fix-all) and record whether the buffer changed
+if cfg.cmd and cfg.cmd ~= '' then
+    local before = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), '\n')
+    local ok, err = pcall(vim.cmd, cfg.cmd)
+    local changed = vim.wait(5000, function()
+        return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), '\n') ~= before
+    end, 100)
+    p('cmd=' .. cfg.cmd .. ' ok=' .. tostring(ok) .. (ok and '' or (' err=' .. tostring(err))))
+    p('cmd_changed=' .. tostring(changed))
+    if changed then
+        for _, l in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
+            p('after: ' .. l)
+        end
+    end
+end
 finish()

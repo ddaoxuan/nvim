@@ -70,10 +70,24 @@ mk "$FIX/tw/tailwind.config.js" <<< 'module.exports = { content: ["./*.html"] };
 mk "$FIX/tw/package.json" <<< '{ "name": "tw-fixture", "private": true }'
 mk "$FIX/tw/index.html" <<< '<div class="flex p-4"></div>'
 
-for d in lua py c ts biome eslint tw; do
+ts_project "$FIX/oxc"
+mk "$FIX/oxc/package.json" <<< '{ "name": "oxc-fixture", "private": true, "devDependencies": { "oxfmt": "^0.80.0", "oxlint": "^1.95.0" } }'
+mk "$FIX/oxc/.oxlintrc.json" <<< '{ "rules": { "no-console": "error", "no-var": "error" } }'
+mk "$FIX/oxc/.oxfmtrc.json" <<< '{}'
+mk "$FIX/oxc/index.ts" <<'EOF2'
+export function greet(name: string): string {
+    return `hi ${name}`;
+}
+
+var count = 1;
+console.log(greet("dave"), count);
+EOF2
+
+for d in lua py c ts biome eslint tw oxc; do
     [ -d "$FIX/$d/.git" ] || git -C "$FIX/$d" init -q
 done
 [ -x "$FIX/eslint/node_modules/.bin/eslint" ] || (cd "$FIX/eslint" && npm i -D eslint@9 --silent >/dev/null 2>&1)
+[ -x "$FIX/oxc/node_modules/.bin/oxlint" ] || (cd "$FIX/oxc" && npm i --silent >/dev/null 2>&1)
 [ -x "$FIX/tw/node_modules/.bin/tailwindcss" ] || (cd "$FIX/tw" && npm i -D tailwindcss@3 --silent >/dev/null 2>&1)
 
 # Formatting fixtures are rewritten every run, so each starts unformatted.
@@ -86,19 +100,31 @@ mk "$FIX/fmt/plain/e.json" <<< '{"a":1}'
 mk "$FIX/fmt/plain/f.html" <<< '<div><p>hi</p></div>'
 mk "$FIX/fmt/biome/d.ts" <<< 'const x = {a:1}'
 echo '{}' > "$FIX/fmt/biome/biome.json"
+mk "$FIX/fmt/oxc/d.ts" <<< 'const x = {a:1}'
+mk "$FIX/fmt/oxc/c.toml" <<< 'a=1'
+mk "$FIX/fmt/oxc/doc.md" <<< $'# Title\n*  item'
+echo '{}' > "$FIX/fmt/oxc/.oxfmtrc.json"
+mk "$FIX/fmt/oxc-pkg/d.ts" <<< 'const x = {a:1}'
+mk "$FIX/fmt/oxc-pkg/package.json" <<< '{ "name": "oxc-pkg", "private": true, "scripts": { "fmt": "oxfmt" }, "devDependencies": { "oxfmt": "^0.80.0" } }'
+git -C "$FIX/fmt/oxc" init -q
+git -C "$FIX/fmt/oxc-pkg" init -q
 git -C "$FIX/fmt/plain" init -q
 git -C "$FIX/fmt/biome" init -q
 
+# Install what a normal (non-headless) start would install.
+(cd "$TMP" && nvim --headless -c "luafile $HERE/mason_install.lua" 2>&1 | tail -1)
+
 # ---------- cases ----------
-# LSP: name | dir | file | line | col | clients that must attach | definition expected (yes/no) | diagnostic text expected | clients that must not attach
+# LSP: name | dir | file | line | col | clients that must attach | definition expected (yes/no) | diagnostic text expected | clients that must not attach | command that must change the buffer
 LSP_CASES=(
     "lua|lua|main.lua|5|6|lua_ls|yes||stylua"
     "python|py|main.py|5|6|pyright|yes||"
     "c|c|main.c|6|19|clangd|yes||"
-    "ts|ts|index.ts|5|12|vtsls|yes||tailwindcss,biome,eslint"
-    "biome|biome|index.ts|5|12|biome,vtsls|yes||tailwindcss"
-    "eslint|eslint|index.js|5|12|eslint,vtsls|yes|Unexpected console statement|tailwindcss"
+    "ts|ts|index.ts|5|12|vtsls|yes||tailwindcss,biome,eslint,oxlint,oxfmt"
+    "biome|biome|index.ts|5|12|biome,vtsls|yes||tailwindcss,oxlint"
+    "eslint|eslint|index.js|5|12|eslint,vtsls|yes|Unexpected console statement|tailwindcss,oxlint"
     "tailwind|tw|index.html|1|12|tailwindcss|no||"
+    "oxlint|oxc|index.ts|6|12|oxlint,vtsls|yes|Unexpected console statement|biome,eslint,tailwindcss,oxfmt|LspOxlintFixAll"
 )
 # Format: name | file (under fmt/) | expected formatter list
 FMT_CASES=(
@@ -109,13 +135,17 @@ FMT_CASES=(
     "fmt-json|plain/e.json|prettier"
     "fmt-html|plain/f.html|htmlbeautifier"
     "fmt-ts-biome|biome/d.ts|biome"
+    "fmt-ts-oxfmt|oxc/d.ts|oxfmt"
+    "fmt-toml-oxfmt|oxc/c.toml|oxfmt"
+    "fmt-md-oxfmt|oxc/doc.md|oxfmt"
+    "fmt-ts-oxfmt-pkg|oxc-pkg/d.ts|oxfmt"
 )
 
 for c in "${LSP_CASES[@]}"; do
-    IFS='|' read -r name dir file line col want _ _ _ <<< "$c"
+    IFS='|' read -r name dir file line col want _ _ _ cmd <<< "$c"
     want_lua="{$(printf '%s' "$want" | sed "s/[^,][^,]*/'&'/g")}"
     (cd "$FIX/$dir" && nvim --headless "$file" \
-        -c "lua LSP_CHECK={line=$line,col=$col,want=$want_lua,out='$OUT/$name.txt'}" \
+        -c "lua LSP_CHECK={line=$line,col=$col,want=$want_lua,cmd='$cmd',out='$OUT/$name.txt'}" \
         -c "luafile $HERE/lsp_check.lua" > "$OUT/$name.log" 2>&1) &
 done
 wait
@@ -130,12 +160,12 @@ done
 # ---------- report ----------
 fail=0
 report() { # status name detail
-    printf '%-4s %-13s %s\n' "$1" "$2" "$3"
+    printf '%-4s %-17s %s\n' "$1" "$2" "$3"
     [ "$1" = PASS ] || fail=1
 }
 
 for c in "${LSP_CASES[@]}"; do
-    IFS='|' read -r name _ _ _ _ want_clients want_def want_diag forbid <<< "$c"
+    IFS='|' read -r name _ _ _ _ want_clients want_def want_diag forbid cmd <<< "$c"
     r="$OUT/$name.txt"
     if [ ! -f "$r" ]; then report FAIL "$name" "no result (see $OUT/$name.log)"; continue; fi
     clients=$(sed -n 's/^clients=//p' "$r")
@@ -147,6 +177,7 @@ for c in "${LSP_CASES[@]}"; do
     for bad in ${forbid//,/ }; do
         case ",$clients," in *",$bad,"*) problems+=" unexpected:$bad" ;; esac
     done
+    if [ -n "$cmd" ] && ! grep -q "^cmd_changed=true" "$r"; then problems+=" :$cmd-no-change"; fi
     if [ "$want_def" = yes ] && [ "$def" = nil ]; then problems+=" no-definition"; fi
     if [ -n "$want_diag" ] && ! grep -q "$want_diag" "$r"; then problems+=" no-diag:'$want_diag'"; fi
     if [ -z "$problems" ]; then
