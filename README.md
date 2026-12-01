@@ -1,6 +1,6 @@
 # Neovim Config
 
-Current as of 2026-02-25. This README reflects the active Lua config in this repo.
+Current as of 2026-11-30. This README reflects the active Lua config in this repo.
 
 ## Quick Start
 
@@ -26,7 +26,7 @@ Useful commands:
 ```text
 ~/.config/nvim/
 ├── init.lua
-├── lazy-lock.json
+├── lazy-lock.json          (gitignored, local only)
 ├── lua/dave/
 │   ├── core/
 │   │   ├── init.lua
@@ -46,13 +46,15 @@ Useful commands:
 │       ├── harpoon.lua
 │       ├── lsp.lua
 │       ├── nvim-lint.lua
+│       ├── render-markdown.lua
 │       ├── rust/main.lua
+│       ├── snacks.lua
 │       ├── telescope.lua
 │       ├── treesitter.lua
 │       ├── vim-surround.lua
 │       ├── which-key.lua
 │       └── zen.lua
-└── pack/github/start/copilot.vim
+└── undo/                   (undo history)
 ```
 
 ## Core Editor Settings
@@ -95,7 +97,7 @@ Global options:
 Autocmds:
 - `TextYankPost`: highlight yank (`IncSearch`, `40ms`).
 - `BufReadPost` on `.env*`: set `filetype=sh`.
-- `BufWritePre`: format with `conform` (`lsp_fallback=true`, `timeout=500`).
+- `BufWritePre`: format with `conform` (`lsp_format = 'fallback'`, `timeout_ms = 1000`). If formatting fails, it warns once per buffer.
 - `BufWritePre`: run `nvim-lint`.
 - `LspAttach`: register LSP-local keymaps.
 
@@ -109,10 +111,16 @@ Managed by `mason.nvim` + `mason-lspconfig.nvim` + `nvim-lspconfig`.
 Configured servers:
 - `rust_analyzer` (installed, but standard setup is skipped so Rust is handled by `rustaceanvim`)
 - `tailwindcss`
-- `ruff`
 - `clangd`
 - `pyright`
 - `lua_ls` with `Lua.diagnostics.globals = { 'vim' }`
+- `biome` (diagnostics in biome projects)
+- `vtsls` (TypeScript/JavaScript navigation: definition, references, hover)
+- `eslint` (diagnostics and code actions, attaches only in projects with an eslint config)
+
+`vtsls` and `eslint` have their formatting capability turned off on attach, so conform owns formatting.
+
+Mason also installs the formatters conform uses, if they're missing: `prettier`, `stylua`, `taplo`, `htmlbeautifier`.
 
 Mason UI icons:
 - installed: `✓`
@@ -133,6 +141,7 @@ Mappings:
 Configured sources:
 - `nvim_lsp`
 - `luasnip`
+- `buffer`, shown only when `nvim_lsp` and `luasnip` have no results
 
 Installed completion dependencies also include:
 - `cmp-buffer`, `cmp-path`, `cmp-cmdline`, `cmp_luasnip`, `LuaSnip`
@@ -144,7 +153,8 @@ Format on save is enabled.
 
 | Filetype(s) | Formatter |
 |---|---|
-| `javascript`, `typescript`, `javascriptreact`, `typescriptreact`, `json`, `svelte`, `graphql`, `css`, `scss`, `markdown` | `biome-check` |
+| `javascript`, `typescript`, `javascriptreact`, `typescriptreact`, `json`, `graphql`, `css` | `biome` in projects with a `biome.json`/`biome.jsonc`, otherwise `prettier` |
+| `svelte`, `scss`, `markdown` | `prettier` (skipped in biome projects) |
 | `hcl` | `packer_fmt` |
 | `terraform`, `tf`, `terraform-vars` | `terraform_fmt` |
 | `toml` | `taplo` |
@@ -155,23 +165,23 @@ Manual format keymap: `<leader>lf`.
 
 ### Linting (`nvim-lint`)
 
-Lint on save is enabled.
-
-| Filetype(s) | Linter |
-|---|---|
-| `javascript`, `typescript`, `javascriptreact`, `typescriptreact`, `svelte` | `eslint_d` |
+Lint on save is enabled, but no linters are configured. JS/TS diagnostics come from the `eslint` and `biome` language servers. The `eslint_d` entries in `nvim-lint.lua` are commented out as a fallback.
 
 Manual lint keymap: `<leader>ll`.
 
 ### Treesitter
 
+Uses the `main` branch of `nvim-treesitter` and `nvim-treesitter-textobjects`.
+
 Parsers ensured:
-- `c`, `cpp`, `lua`, `python`, `rust`, `javascript`, `typescript`, `vim`, `vimdoc`, `jsdoc`
+- `c`, `cpp`, `lua`, `python`, `rust`, `javascript`, `typescript`, `tsx`, `json`, `vim`, `vimdoc`, `jsdoc`
+
+Neovim ships `markdown`, `markdown_inline`, `c`, `lua`, `query`, `vim` and `vimdoc` parsers, so those work without building.
 
 Enabled:
-- highlight
+- highlight, started by a `FileType` autocmd
 - textobjects select + move
-- parser auto-install (`auto_install = true`)
+- parser auto-install: the `FileType` autocmd installs a missing parser, then starts highlighting. Building a parser needs the `tree-sitter` CLI (`brew install tree-sitter-cli`).
 
 Textobject keymaps:
 - select: `af`, `if`, `ac`, `ic`, `aa`, `ia`
@@ -232,9 +242,21 @@ Textobject keymaps:
 
 If CodeLLDB is missing, Rust DAP setup is skipped with a warning.
 
+`rust-analyzer` needs a Rust toolchain (`cargo`, `rustc`) on `PATH`, for example from `rustup`.
+
+### Markdown
+- `MeanderingProgrammer/render-markdown.nvim` (lazy on `ft=markdown`)
+  - renders headings, lists, tables, code blocks and links inline; the line under the cursor shows raw markdown
+  - `code.border = 'thin'`, so the closing code fence stays visible and `snacks.image` can draw mermaid charts below it
+- `folke/snacks.nvim`, with only the `image` module enabled
+  - draws images and `mermaid` code blocks inline in markdown, using the Kitty graphics protocol
+  - in Rex (`TERM_PROGRAM=rex`), sets `SNACKS_KITTY=1` so snacks treats Rex as Kitty
+  - needs ImageMagick (`brew install imagemagick`) for all images, and `mmdc` (`npm i -g @mermaid-js/mermaid-cli`) for mermaid
+  - LaTeX math needs `tectonic` or `pdflatex`, which aren't set up
+
 ### Copilot
 - `github/copilot.vim` (plugin spec sets `version = '1.54.0'`)
-- a local package copy also exists at `pack/github/start/copilot.vim`
+- its language server appears in `:checkhealth vim.lsp` as a client named `node`
 
 ## Keymaps
 
@@ -368,7 +390,14 @@ Gitsigns symbols:
 | `<leader>gz` | Zen width 110, `wrap=false`, `number=true`, `relativenumber=true` |
 | `<leader>gZ` | Zen width 80, `wrap=false`, `number=false`, `relativenumber=false`, `colorcolumn=0` |
 
+### Markdown
+
+| Key | Action |
+|---|---|
+| `<leader>mp` | Toggle render-markdown in the current buffer |
+
 ## Notes
 
-- Plugin revisions are locked in `lazy-lock.json`.
-- This setup expects external tools such as `git`, `rg`, `fd`, `make` (for `telescope-fzf-native`), `eslint_d`, `biome`, `stylua`, `taplo`, `terraform_fmt`, `packer_fmt`, and language servers used by Mason.
+- `lazy-lock.json` records plugin revisions on this machine, but it's gitignored, so a fresh clone installs the latest versions allowed by each spec.
+- Mason installs the language servers and the `prettier`, `stylua`, `taplo` and `htmlbeautifier` formatters. `htmlbeautifier` is a Ruby gem, so it needs `ruby` and `gem`.
+- This setup also expects external tools that Mason doesn't install: `git`, `rg`, `fd`, `make` (for `telescope-fzf-native`), `node`/`npm` (for Mason's JS packages and Copilot), `tree-sitter` (to build parsers), `terraform` (for `terraform_fmt`) and `packer` (for `packer_fmt`).
