@@ -14,7 +14,8 @@ On first start, `lazy.nvim` bootstraps automatically.
 Useful commands:
 - `:Lazy sync` / `:Lazy update`
 - `:Mason`
-- `:checkhealth`
+- `:checkhealth`, or `:checkhealth vim.lsp` for language servers
+- `tests/run.sh`: headless smoke tests for language servers and formatting (see `docs/upgrade-plan.md`)
 
 `lazy.nvim` settings:
 - auto-check updates enabled (`checker.enabled = true`)
@@ -105,12 +106,13 @@ Autocmds:
 
 ### LSP
 
-Managed by `mason.nvim` + `mason-lspconfig.nvim` + `nvim-lspconfig`.
-`mason-lspconfig` is set to auto-install all configured servers.
+Managed by `mason.nvim` + `mason-lspconfig.nvim` v2 + `nvim-lspconfig` v2, using Neovim's `vim.lsp.config()` / `vim.lsp.enable()`.
+`nvim-lspconfig` provides each server's defaults (`lsp/<name>.lua`). `lsp.lua` merges its overrides on top with `vim.lsp.config()`.
+`mason-lspconfig` installs every configured server and enables exactly that list (`automatic_enable`), minus `rust_analyzer`. Other Mason packages that have a server config, such as `stylua`, aren't started as language servers.
 
 Configured servers:
-- `rust_analyzer` (installed, but standard setup is skipped so Rust is handled by `rustaceanvim`)
-- `tailwindcss`
+- `rust_analyzer` (installed, but not enabled, so Rust is handled by `rustaceanvim`)
+- `tailwindcss`, attaching only in projects with a tailwind/postcss config or `tailwindcss` in `package.json`. lspconfig v2's default also attaches in any `.git` root; this config overrides `root_dir` to stop that.
 - `clangd`
 - `pyright`
 - `lua_ls` with `Lua.diagnostics.globals = { 'vim' }`
@@ -127,7 +129,9 @@ Mason UI icons:
 - pending: `➜`
 - uninstalled: `✗`
 
-Non-Rust servers are configured with `cmp_nvim_lsp.default_capabilities(...)`.
+Every server gets `cmp_nvim_lsp.default_capabilities()` through `vim.lsp.config('*', ...)`.
+
+On Neovim 0.12, nvim-lspconfig defines no `:Lsp*` commands. Use the built-in `:lsp` command (`:lsp restart`, `:lsp stop`, `:lsp enable`), and `:checkhealth vim.lsp` in place of `:LspInfo`.
 
 ### Completion (`nvim-cmp`)
 
@@ -209,9 +213,9 @@ Textobject keymaps:
   - handlers enabled: `plugin`, `github`, `brewfile`, `package_json`, `search`, `go`, custom Rust crate handler for `Cargo.toml`
 
 ### LSP / Coding
-- `neovim/nvim-lspconfig` version `1.8.0`
-- `williamboman/mason.nvim`
-- `williamboman/mason-lspconfig.nvim` version `1.32.0`
+- `neovim/nvim-lspconfig` (v2, unpinned)
+- `mason-org/mason.nvim`
+- `mason-org/mason-lspconfig.nvim` (v2, unpinned)
 - `hrsh7th/nvim-cmp`
 - `stevearc/conform.nvim`
 - `mfussenegger/nvim-lint`
@@ -292,10 +296,10 @@ If CodeLLDB is missing, Rust DAP setup is skipped with a warning.
 | `<leader>D` | Type definition |
 | `K` | Hover |
 | `<leader>rn` | Rename |
-| `<C-p>` / `<C-n>` | Diagnostic prev/next |
+| `<C-p>` / `<C-n>` | Diagnostic prev/next, with a float (`vim.diagnostic.jump`) |
 | `<leader>e` | Diagnostic float |
 | `<leader>q` | Diagnostics to location list |
-| `<leader>rs` | `:LspRestart` |
+| `<leader>rs` | `:lsp restart` |
 
 ### Telescope
 

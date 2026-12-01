@@ -1,9 +1,8 @@
 return {
     'neovim/nvim-lspconfig',
-    version = '1.8.0',
     dependencies = {
-        'williamboman/mason.nvim',
-        { 'williamboman/mason-lspconfig.nvim', version = '1.32.0' },
+        'mason-org/mason.nvim',
+        'mason-org/mason-lspconfig.nvim',
     },
 
     config = function()
@@ -11,35 +10,46 @@ return {
         local autocmd = vim.api.nvim_create_autocmd
         local lsp_group = augroup('lsp', {})
 
+        -- Server overrides, merged over nvim-lspconfig's defaults in its lsp/<name>.lua.
+        -- Every server listed here is installed by Mason and enabled, except
+        -- rust_analyzer, which rustaceanvim starts itself.
         local servers = {
             rust_analyzer = {},
-            tailwindcss = {},
+            tailwindcss = {
+                -- lspconfig v2 also attaches in any .git root (for Tailwind v4 without a
+                -- config file). Only attach in projects that use Tailwind: a tailwind or
+                -- postcss config, or `tailwindcss` in package.json (true for v4 too).
+                root_dir = function(bufnr, on_dir)
+                    local fname = vim.api.nvim_buf_get_name(bufnr)
+                    local markers = require('lspconfig.util').insert_package_json({
+                        'tailwind.config.js',
+                        'tailwind.config.cjs',
+                        'tailwind.config.mjs',
+                        'tailwind.config.ts',
+                        'postcss.config.js',
+                        'postcss.config.cjs',
+                        'postcss.config.mjs',
+                        'postcss.config.ts',
+                    }, 'tailwindcss', fname)
+                    local found = vim.fs.find(markers, { path = fname, upward = true })[1]
+                    if found then
+                        on_dir(vim.fs.dirname(found))
+                    end
+                end,
+            },
             clangd = {},
             pyright = {},
             lua_ls = {
-                Lua = {
-                    diagnostics = {
-                        globals = { 'vim' },
+                settings = {
+                    Lua = {
+                        diagnostics = {
+                            globals = { 'vim' },
+                        },
                     },
                 },
             },
-            biome = {
-                cmd = { 'biome', 'lsp-proxy' },
-                filetypes = {
-                    'astro',
-                    'css',
-                    'graphql',
-                    'javascript',
-                    'javascriptreact',
-                    'json',
-                    'jsonc',
-                    'svelte',
-                    'typescript',
-                    'typescript.tsx',
-                    'typescriptreact',
-                    'vue',
-                },
-            },
+            -- diagnostics in projects with a biome config; formatting is conform's job
+            biome = {},
             -- real TS language server: gd/gr/gI/K/references on JS/TS symbols
             -- (biome/eslint are diagnostics+format only, they don't provide navigation)
             vtsls = {},
@@ -48,10 +58,7 @@ return {
             eslint = {},
         }
 
-        local mason = require('mason')
-        local mason_lspconfig = require('mason-lspconfig')
-
-        mason.setup({
+        require('mason').setup({
             ui = {
                 icons = {
                     package_installed = '✓',
@@ -73,24 +80,27 @@ return {
                 end
             end
         end)
-        mason_lspconfig.setup({
+
+        -- cmp capabilities for every server
+        vim.lsp.config('*', {
+            capabilities = require('cmp_nvim_lsp').default_capabilities(),
+        })
+        for name, config in pairs(servers) do
+            if next(config) then
+                vim.lsp.config(name, config)
+            end
+        end
+
+        -- Installs the servers and calls vim.lsp.enable() on them. The enable
+        -- list is explicit: by default mason-lspconfig enables every installed
+        -- Mason package with a server config, which would also start stylua
+        -- (and later oxfmt) as language servers next to conform.
+        local enabled = vim.tbl_filter(function(name)
+            return name ~= 'rust_analyzer'
+        end, vim.tbl_keys(servers))
+        require('mason-lspconfig').setup({
             ensure_installed = vim.tbl_keys(servers),
-            automatic_installation = true,
-            handlers = {
-                function(serverName)
-                    if serverName == 'rust_analyzer' then
-                        return
-                    end
-                    require('lspconfig')[serverName].setup({
-                        capabilities = require('cmp_nvim_lsp').default_capabilities(
-                            vim.lsp.protocol.make_client_capabilities()
-                        ),
-                        -- on_attach = attach, -- attach not needed as augroup is made in init.lua for global snippets
-                        settings = servers[serverName],
-                        filetypes = (servers[serverName] or {}).filetypes,
-                    })
-                end,
-            },
+            automatic_enable = enabled,
         })
 
         -- this attaches keymaps to lsp client
@@ -126,11 +136,20 @@ return {
                 end, opts)
 
                 -- [[ Diagnostic keymaps ]]
+                -- jump to the previous/next diagnostic and show it in a float
+                local function jump(count)
+                    vim.diagnostic.jump({
+                        count = count,
+                        on_jump = function(_, bufnr)
+                            vim.diagnostic.open_float({ bufnr = bufnr, scope = 'cursor', focus = false })
+                        end,
+                    })
+                end
                 vim.keymap.set('n', '<C-p>', function()
-                    vim.diagnostic.goto_prev()
+                    jump(-1)
                 end, opts)
                 vim.keymap.set('n', '<C-n>', function()
-                    vim.diagnostic.goto_next()
+                    jump(1)
                 end, opts)
                 vim.keymap.set('n', '<leader>e', function()
                     vim.diagnostic.open_float()
@@ -140,7 +159,8 @@ return {
                 end, opts)
 
                 --[[ Misc ]]
-                vim.keymap.set('n', '<leader>rs', ':LspRestart<cr>', opts)
+                -- Neovim 0.12's built-in :lsp replaces lspconfig's :LspRestart
+                vim.keymap.set('n', '<leader>rs', '<cmd>lsp restart<cr>', opts)
             end,
         })
     end,

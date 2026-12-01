@@ -2,8 +2,6 @@ return {
     -- Autocompletion
     'hrsh7th/nvim-cmp',
     dependencies = {
-        'williamboman/mason.nvim',
-        'williamboman/mason-lspconfig.nvim',
         {
             'hrsh7th/cmp-nvim-lsp',
             commit = '39e2eda76828d88b773cc27a3f61d2ad782c922d',

@@ -2,7 +2,7 @@
 
 This plan runs across several sessions. Do one step at a time, then stop for review. Update the step's status and notes here before stopping.
 
-Run `tests/run.sh` before and after every step. It must end with every case `PASS` (14 cases today). If a step changes what a case should expect, update the case in `tests/run.sh` in the same step and say why in the notes.
+Run `tests/run.sh` before and after every step. It must end with every case `PASS` (14 cases today). Each LSP case lists servers that must attach and servers that must not. If a step changes what a case should expect, update the case in `tests/run.sh` in the same step and say why in the notes.
 
 ## Steps
 
@@ -16,7 +16,7 @@ Status: done (2026-11-30)
 
 ### 2. Migrate to nvim-lspconfig v2 and mason-lspconfig v2
 
-Status: not started
+Status: done (2026-11-30)
 
 - Rewrite `lua/dave/plugins/lsp.lua` to the `vim.lsp.config(...)` / `vim.lsp.enable(...)` API that Neovim 0.11+ provides and nvim-lspconfig v2 expects. Drop the `version = '1.8.0'` and `version = '1.32.0'` pins.
 - Keep every current server (`rust_analyzer` handled by rustaceanvim, `tailwindcss`, `clangd`, `pyright`, `lua_ls`, `biome`, `vtsls`, `eslint`), the `LspAttach` keymaps, the cmp capabilities, and the rule that turns off formatting for `vtsls` and `eslint`.
@@ -60,3 +60,16 @@ Add a dated note per session: what changed, test results, anything left open.
 - Lock file before the update: `$TMPDIR/lazy-lock.before-update.json`. It's outside the repo, so it's lost if `$TMPDIR` is cleared.
 - gitsigns' breaking changes (`show()` opens HEAD; Neovim ≥ 0.11 required) don't affect this config, which uses only `prev_hunk`, `next_hunk`, `preview_hunk`, `stage_hunk`, `undo_stage_hunk` and `reset_hunk`. All still exist.
 - After updating: 14/14 PASS. Startup on a git file: gitsigns attaches, treesitter highlights, textobjects load, no errors or messages.
+
+### 2026-11-30: step 2
+
+- `lsp.lua` now uses `vim.lsp.config()` + mason-lspconfig v2 `automatic_enable`. nvim-lspconfig is at v2.13.0+, and mason-lspconfig is past v2.3.0. Both mason plugins moved to `mason-org/*`, and `cmp.lua` no longer lists them as dependencies.
+- Behaviour changes in v2 that the config overrides to keep the old behaviour:
+  - mason-lspconfig v2 enables every installed Mason package with a server config, which started `stylua` as a language server. The enable list is now explicit (the `servers` table minus `rust_analyzer`). This also matters for step 3: installing `oxfmt` with Mason won't start its language server unless it's added to `servers`.
+  - lspconfig v2's `tailwindcss` attaches in any `.git` root. `root_dir` is overridden to the old rule (tailwind/postcss config, or `tailwindcss` in `package.json`).
+- On Neovim 0.12, nvim-lspconfig defines no `:Lsp*` commands (the built-in `:lsp` replaces them). `<leader>rs` now runs `:lsp restart`.
+- `vim.diagnostic.goto_*` became `vim.diagnostic.jump` with `on_jump` opening the float. (`float = true` is deprecated in 0.12, and its removal is planned for 0.14.)
+- Dropped the old `biome` override (`cmd`/`filetypes` were passed as `settings`, so they did nothing). v2's default uses the project-local biome and attaches only with a biome config.
+- `tests/`: the harness now waits for the expected servers instead of the first client (Copilot's `node` client attaches first). Cases gained a "must not attach" column (lua: `stylua`; ts: `tailwindcss,biome,eslint`; biome/eslint: `tailwindcss`).
+- Results: 14/14 PASS, attach times 61–342 ms. Also checked by hand: `<C-n>` jumps and opens the float, `<leader>rs` restarts the client, `:checkhealth vim.deprecated` reports nothing.
+- Left open: `:checkhealth vim.lsp` warns about unknown filetypes in lspconfig's default lists (for example `c.doxygen`, `ejs`). They're harmless and come from upstream.
