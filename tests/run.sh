@@ -90,15 +90,15 @@ git -C "$FIX/fmt/plain" init -q
 git -C "$FIX/fmt/biome" init -q
 
 # ---------- cases ----------
-# LSP: name | dir | file | line | col | clients that must attach | definition expected (yes/no) | diagnostic text expected
+# LSP: name | dir | file | line | col | clients that must attach | definition expected (yes/no) | diagnostic text expected | clients that must not attach
 LSP_CASES=(
-    "lua|lua|main.lua|5|6|lua_ls|yes|"
-    "python|py|main.py|5|6|pyright|yes|"
-    "c|c|main.c|6|19|clangd|yes|"
-    "ts|ts|index.ts|5|12|vtsls|yes|"
-    "biome|biome|index.ts|5|12|biome,vtsls|yes|"
-    "eslint|eslint|index.js|5|12|eslint,vtsls|yes|Unexpected console statement"
-    "tailwind|tw|index.html|1|12|tailwindcss|no|"
+    "lua|lua|main.lua|5|6|lua_ls|yes||stylua"
+    "python|py|main.py|5|6|pyright|yes||"
+    "c|c|main.c|6|19|clangd|yes||"
+    "ts|ts|index.ts|5|12|vtsls|yes||tailwindcss,biome,eslint"
+    "biome|biome|index.ts|5|12|biome,vtsls|yes||tailwindcss"
+    "eslint|eslint|index.js|5|12|eslint,vtsls|yes|Unexpected console statement|tailwindcss"
+    "tailwind|tw|index.html|1|12|tailwindcss|no||"
 )
 # Format: name | file (under fmt/) | expected formatter list
 FMT_CASES=(
@@ -112,9 +112,10 @@ FMT_CASES=(
 )
 
 for c in "${LSP_CASES[@]}"; do
-    IFS='|' read -r name dir file line col _ _ _ <<< "$c"
+    IFS='|' read -r name dir file line col want _ _ _ <<< "$c"
+    want_lua="{$(printf '%s' "$want" | sed "s/[^,][^,]*/'&'/g")}"
     (cd "$FIX/$dir" && nvim --headless "$file" \
-        -c "lua LSP_CHECK={line=$line,col=$col,out='$OUT/$name.txt'}" \
+        -c "lua LSP_CHECK={line=$line,col=$col,want=$want_lua,out='$OUT/$name.txt'}" \
         -c "luafile $HERE/lsp_check.lua" > "$OUT/$name.log" 2>&1) &
 done
 wait
@@ -134,7 +135,7 @@ report() { # status name detail
 }
 
 for c in "${LSP_CASES[@]}"; do
-    IFS='|' read -r name _ _ _ _ want_clients want_def want_diag <<< "$c"
+    IFS='|' read -r name _ _ _ _ want_clients want_def want_diag forbid <<< "$c"
     r="$OUT/$name.txt"
     if [ ! -f "$r" ]; then report FAIL "$name" "no result (see $OUT/$name.log)"; continue; fi
     clients=$(sed -n 's/^clients=//p' "$r")
@@ -142,6 +143,9 @@ for c in "${LSP_CASES[@]}"; do
     problems=""
     for want in ${want_clients//,/ }; do
         case ",$clients," in *",$want,"*) ;; *) problems+=" missing:$want" ;; esac
+    done
+    for bad in ${forbid//,/ }; do
+        case ",$clients," in *",$bad,"*) problems+=" unexpected:$bad" ;; esac
     done
     if [ "$want_def" = yes ] && [ "$def" = nil ]; then problems+=" no-definition"; fi
     if [ -n "$want_diag" ] && ! grep -q "$want_diag" "$r"; then problems+=" no-diag:'$want_diag'"; fi

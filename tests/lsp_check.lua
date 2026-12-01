@@ -19,10 +19,24 @@ local function finish()
     vim.cmd('qa!')
 end
 
+-- wait for every expected client (cfg.want), or any client if none are named
+local start = vim.uv.hrtime()
+local function attached(name)
+    return #vim.lsp.get_clients({ bufnr = buf, name = name }) > 0
+end
 vim.wait(30000, function()
-    return #vim.lsp.get_clients({ bufnr = buf }) > 0
-end, 200)
-vim.wait(3000)
+    if not cfg.want or #cfg.want == 0 then
+        return #vim.lsp.get_clients({ bufnr = buf }) > 0
+    end
+    for _, name in ipairs(cfg.want) do
+        if not attached(name) then
+            return false
+        end
+    end
+    return true
+end, 100)
+p('attach_ms=' .. math.floor((vim.uv.hrtime() - start) / 1e6))
+vim.wait(1000)
 
 local names = {}
 for _, c in ipairs(vim.lsp.get_clients({ bufnr = buf })) do
